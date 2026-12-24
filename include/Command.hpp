@@ -68,7 +68,7 @@ private:
         i++;
         int frac = 0;
         while(i < n && isdigit(s[i])) { i++; frac++; }
-        return i == n && frac >= 1 && frac <= 2;
+        return i == n;
     }
     bool check7(string s) {//Quantity, Count
         if(s.empty()) return 0;
