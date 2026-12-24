@@ -23,7 +23,7 @@ private:
     }
     bool isvisible(char ch) {
         unsigned char c = static_cast<unsigned char>(ch);
-        return c >= 32 && c <= 126;
+        return c >= 33 && c <= 126;
     }
     bool check1(string s) {//UserID, Password, CurrentPassword, NewPassword
         if(s.empty()) return 0;
@@ -42,7 +42,7 @@ private:
     bool check3(string s) {//privilege
         if(s.empty()) return 0;
         if(s.size() > 1) return 0;
-        return s[0] == '1' || s[0] == '3' || s[0] == '7';
+        return s[0] == '0' || s[0] == '1' || s[0] == '3' || s[0] == '7';
     }
     bool check4(string s) {//ISBN
         if(s.empty()) return 0;
@@ -58,8 +58,9 @@ private:
             if(!isvisible(s[i]) || s[i] == '"') return 0;
         return 1;
     }
-    bool check6(string s) {
+    bool check6(string s) {//TotalCost
         if(s.empty() || s.size() > 13) return 0;
+        if(s[0] == '0' && s.size() > 1 && s[1] != '.') return 0;
         int i = 0, n = s.size();
         while(i < n && isdigit(s[i])) i++;
         if(i == 0) return 0;
@@ -68,11 +69,12 @@ private:
         i++;
         int frac = 0;
         while(i < n && isdigit(s[i])) { i++; frac++; }
-        return i == n;
+        return i == n && frac >= 1 && frac <= 2;
     }
     bool check7(string s) {//Quantity, Count
         if(s.empty()) return 0;
         if(s.size() > 10) return 0;
+        if(s.size() > 1 && s[0] == '0') return 0;
         long long res = 0;
         for(int i = 0; i < s.size(); i++) {
             if(!isdigit(s[i])) return 0;
