@@ -1,0 +1,366 @@
+#ifndef COMMAND_HPP
+#define COMMAND_HPP
+#include <iostream>
+#include <vector>
+
+#include "Account.hpp"
+#include "Book.hpp"
+#include "Log.hpp"
+#include "String.hpp"
+using std::vector;
+using std::string;
+
+class Command {
+private:
+    AccountManager am;
+    BookManager bm;
+    FinanceManager fm;
+    bool isalpha(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+    bool isdigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+    bool isvisible(char ch) {
+        unsigned char c = static_cast<unsigned char>(ch);
+        return c >= 32 && c <= 126;
+    }
+    bool check1(string s) {//UserID, Password, CurrentPassword, NewPassword
+        if(s.size() > 30) return 0;
+        for(int i = 0; i < s.size(); i++)
+            if(!isvisible(s[i]) || !isalpha(s[i]) && !isdigit(s[i]) && s[i] != '_') return 0;
+        return 1;
+    }
+    bool check2(string s) {//UserName
+        if(s.size() > 30) return 0;
+        for(int i = 0; i < s.size(); i++)
+            if(!isvisible(s[i])) return 0;
+        return 1;
+    }
+    bool check3(string s) {//privilege
+        if(s.size() > 1) return 0;
+        return isvisible(s[0]) && isdigit(s[0]) && (s[0] == '1' || s[0] == '3' || s[0] == '7' || s[0] == '0');
+    }
+    bool check4(string s) {//ISBN
+        if(s.size() > 20) return 0;
+        for(int i = 0; i < s.size(); i++)
+            if(!isvisible(s[i])) return 0;
+        return 1;
+    }
+    bool check5(string s) {//BookName, Author
+        if(s.size() > 60) return 0;
+        for(int i = 0; i < s.size(); i++)
+            if(!isvisible(s[i]) || s[i] == '"') return 0;
+        return 1;
+    }
+    bool check6(string s) {//Price
+        if(s.size() > 13) return 0;
+        int cnt = 0, cnt2 = 0;
+        for(int i = 0; i < s.size(); i++) {
+            if(!isvisible(s[i]) || !isdigit(s[i]) && s[i] != '.') return 0;
+            if(s[i] == '.') cnt++;
+            if(cnt && isdigit(s[i])) cnt2++;
+        }
+        if(cnt > 1 || cnt2 > 2) return 0;
+        return 1;
+    }
+    bool check7(string s) {//Quantity, Count
+        if(s.size() > 10) return 0;
+        long long res = 0;
+        for(int i = 0; i < s.size(); i++) {
+            if(!isdigit(s[i])) return 0;
+            res = res * 10 + (s[i] - '0');
+        }
+        if(res > 2147483647) return 0;
+        return 1;
+    }
+    int check8(string s) {
+        string t = "";
+        for(int i = 0; i < s.size(); i++) {
+            t += s[i];
+            if(t == "-ISBN=") return 1;
+            if(t == "-name=") return 2;
+            if(t == "-author=") return 3;
+            if(t == "-keyword=") return 4;
+            if(t == "-price=") return 5;
+        }
+        return 0;
+    }
+    bool check9(string s) { //Keyword
+        if(s.size() > 60) return 0;
+        for(int i = 0; i < s.size(); i++)
+            if(!isvisible(s[i]) || s[i] == '"' || s[i] == '|') return 0;
+        return 1;
+    }
+    bool check10(string s) { //Keyword
+        if(s.size() > 60) return 0;
+        for(int i = 0; i < s.size(); i++) {
+            if(!isvisible(s[i]) || s[i] == '"') return 0;
+            if(s[i] == '|' && (!i || s[i - 1] == '|')) return 0;
+        }
+        return 1;
+    }
+    int calc(string s) {
+        int res = 0;
+        for(int i = 0; i < s.size(); i++)
+            res = res * 10 + (s[i] - '0');
+        return res;
+    }
+    double calc_db(string s) {
+        double res = 0;
+        int i = 0;
+        for(; i < s.size(); i++)
+            if(s[i] == '.') break;
+            else res = res * 10 + (s[i] - '0');
+        if(i < s.size() && s[i] == '.') {
+            double frac = 0.1;
+            for(i++; i < s.size(); i++) {
+                res += frac * (s[i] - '0');
+                frac *= 0.1;
+            }
+        }
+        return res;
+    }
+
+public:
+    void init() {
+        am.init();
+        bm.init();
+        fm.init();
+    }
+    void Invalid() { std::cout << "Invalid\n"; }
+    void su(vector<string> tokens) {
+        if(tokens.size() > 3 || tokens.size() < 2) Invalid();
+        else {
+            if(tokens.size() == 2) {
+                if(!check1(tokens[1]) || !am.su(String<35>(tokens[1]), String<35>())) Invalid();
+                else bm.select_id = am.get_select();
+            }
+            else {
+                if(!check1(tokens[1]) || !check1(tokens[2]) || !am.su(String<35>(tokens[1]), String<35>(tokens[2]))) Invalid();
+                else bm.select_id = am.get_select();
+            }
+        }
+    }
+    void logout(vector<string> tokens) {
+        if(tokens.size() != 1 || am.now.privilege < 1 || !am.logout()) Invalid();
+        else bm.select_id = am.get_select();
+    }
+    void register_account(vector<string> tokens) {
+        if(tokens.size() != 4 || !check1(tokens[1]) || !check1(tokens[2]) || !check2(tokens[3])) Invalid();
+        else if(!am.register_account(String<35>(tokens[1]), String<35>(tokens[2]), String<35>(tokens[3]))) Invalid();
+    }
+    void change_password(vector<string> tokens) {
+        if(am.now.privilege < 1 || tokens.size() != 4 && tokens.size() != 3) Invalid();
+        else {
+            if(tokens.size() == 3 && (!check1(tokens[1]) || !check1(tokens[2]) || am.now.privilege != 7)) Invalid();
+            else if(tokens.size() == 4 && (!check1(tokens[1]) || !check1(tokens[2]) || !check1(tokens[3]))) Invalid();
+            String<35> UserID = String<35>(tokens[1]);
+            String<35> CurrentPassword = String<35>(tokens.size() == 4 ? tokens[2] : "");
+            String<35> NewPassword = String<35>(tokens.size() == 4 ? tokens[3] : tokens[2]);
+            if(!am.change_password(UserID, CurrentPassword, NewPassword)) Invalid();
+        }
+    }
+    void add_account(vector<string> tokens) {
+        if(am.now.privilege < 3 || tokens.size() != 5 || !check1(tokens[1]) || !check1(tokens[2]) || !check3(tokens[3]) || !check2(tokens[4])) Invalid();
+        else if(!am.add_account(String<35>(tokens[1]), String<35>(tokens[2]), tokens[3][0] - '0', String<35>(tokens[4]))) Invalid();
+    }
+    void del_account(vector<string> tokens) {
+        if(am.now.privilege < 7 || tokens.size() != 2 || !check1(tokens[1])) Invalid();
+        else if(!am.del_account(String<35>(tokens[1]))) Invalid();
+    }
+    void show_book(vector<string> tokens) {
+        if(am.now.privilege < 1 || tokens.size() > 2) Invalid();
+        else if(tokens.size() == 1) {
+            bm.query_all();
+            return;
+        }
+        else {
+            string s = "";
+            int cs = 0;
+            for(int i = 0; i < tokens[1].size(); i++) {
+                s += tokens[1][i];
+                if(cs) continue;
+                if(s == "-ISBN=") cs = 1, s = "";
+                else if(s == "-name=") cs = 2, s = "";
+                else if(s == "-author=") cs = 3, s = "";
+                else if(s == "-keyword=") cs = 4, s = "";
+            }
+            if(!cs) return Invalid();
+            else if(cs != 1) {
+                if(s.size() < 2 || s[0] != '"' || s[s.size() - 1] != '"') {
+                    Invalid();
+                    return;
+                }
+                s.pop_back();
+                s.erase(s.begin());
+            }
+            if(s.empty()) return Invalid();
+            if(cs == 1) {
+                if(!check4(s)) Invalid();
+                else bm.queryISBN(s);
+            }
+            else if(cs == 2) {
+                if(!check5(s)) Invalid();
+                else bm.queryBookName(s);
+            }
+            else if(cs == 3) {
+                if(!check5(s)) Invalid();
+                else bm.queryAuthor(s);
+            }
+            else {
+                if(!check9(s)) Invalid();
+                else bm.queryKeyword(s);
+            }
+        }
+    }
+    void buy_book(vector<string> tokens) {
+        if(am.now.privilege < 1 || tokens.size() != 3) Invalid();
+        else {
+            if(!check4(tokens[1]) || !check7(tokens[2])) Invalid();
+            else {
+                double income = bm.buy(String<25>(tokens[1]), calc(tokens[2]));
+                if(income < 0) Invalid();
+                else fm.add_income(income);
+            }
+        }
+    }
+    void select(vector<string> tokens) {
+        if(am.now.privilege < 3 || tokens.size() != 2) Invalid();
+        else {
+            if(!check4(tokens[1])) Invalid();
+            else {
+                bm.select_book(tokens[1]);
+                am.select(bm.select_id);
+            }
+        }
+    }
+    void modify(vector<string> tokens) {
+        if(am.now.privilege < 3 || tokens.size() > 6) Invalid();
+        else {
+            bool vis[6];
+            memset(vis, 0, sizeof(vis));
+            for(int i = 1; i < tokens.size(); i++) {
+                int k = check8(tokens[i]);
+                if(!k) return Invalid();
+                if(vis[k]) return Invalid();
+                vis[k] = 1;
+            }
+            for(int i = 1; i < tokens.size(); i++) {
+                int k = check8(tokens[i]);
+                string s = tokens[i];
+                while(s[0] != '=') s.erase(s.begin());
+                s.erase(s.begin());
+                if(k != 1 && k != 5 && (s.size() < 2 || s[0] != '"' || s[s.size() - 1] != '"')) return Invalid();
+                if(k != 1 && k != 5) s.pop_back(), s.erase(s.begin());
+                if(k == 1 && !check4(s)) return Invalid();
+                if(k == 2 && !check5(s)) return Invalid();
+                if(k == 3 && !check5(s)) return Invalid();
+                if(k == 4 && !check10(s)) return Invalid();
+                if(k == 5 && !check6(s)) return Invalid();
+                if(k == 1) {
+                    if(!bm.modifyISBN(s)) return Invalid();
+                }
+                if(k == 2) {
+                    if(!bm.modifyBookName(s)) return Invalid();
+                }
+                if(k == 3) {
+                    if(!bm.modifyAuthor(s)) return Invalid();
+                }
+                if(k == 4) {
+                    if(!bm.modifyKeyword(s)) return Invalid();
+
+                }
+                if(k == 5) {
+                    if(!bm.modifyPrice(calc_db(s))) return Invalid();
+                }
+            }
+        }
+    }
+    void import(vector<string> tokens) {
+        if(am.now.privilege < 3 || tokens.size() != 3) { Invalid(); return; } 
+        if(!check7(tokens[1]) || !check6(tokens[2])) Invalid();
+        else {
+            if(!bm.import(calc(tokens[1]))) Invalid();
+            else fm.add_expense(calc_db(tokens[2]));
+        }
+    }
+    void show_finance(vector<string> tokens) {
+        if(am.now.privilege < 7 || tokens.size() < 2 || tokens.size() > 3) Invalid();
+        else if(tokens[1] != "finance") Invalid();
+        else {
+            if(tokens.size() == 2) fm.queryall();
+            else {
+                if(!check7(tokens[2])) Invalid();
+                if(!fm.query(calc(tokens[2]))) Invalid();
+            }
+        }
+    }
+    
+    vector<string> cut_command(const std::string &cmd) {
+        string tk = "";
+        vector<string> tokens;
+        for(int i = 0; i < cmd.size(); i++) {
+            if(cmd[i] == ' ') {
+                if(!tk.empty()) {
+                    tokens.push_back(tk);
+                    tk = "";
+                }
+            }
+            else tk += cmd[i];
+        }
+        if(!tk.empty()) tokens.push_back(tk);
+        return tokens;
+    }
+    vector<string> cut_command2(const std::string &cmd) {
+        string tk = "";
+        vector<string> tokens;
+        bool quote_exist = 0;
+        for(int i = 0; i < cmd.size(); i++) {
+            if(cmd[i] == ' ' && !quote_exist) {
+                if(!tk.empty()) {
+                    tokens.push_back(tk);
+                    tk = "";
+                }
+            }
+            else {
+                if(cmd[i] == '"') {
+                    if(!quote_exist && check8(tk)) quote_exist = 1;
+                    else quote_exist = 0;
+                }
+                tk += cmd[i];
+            }
+        }
+        if(!tk.empty()) tokens.push_back(tk);
+        return tokens;
+    }
+    bool run_command(const std::string &cmd) {
+        vector<string> tokens = cut_command(cmd);
+        if(tokens.empty()) return 1;
+        if(tokens.size() == 1 && (tokens[0] == "quit" || tokens[0] == "exit")) return 0;
+        if (tokens[0] == "su") su(tokens);
+        else if(tokens[0] == "logout") logout(tokens);
+        else if(tokens[0] == "register") register_account(tokens);
+        else if(tokens[0] == "passwd") change_password(tokens);
+        else if(tokens[0] == "useradd") add_account(tokens);
+        else if(tokens[0] == "delete") del_account(tokens);
+        else if(tokens[0] == "show" && (tokens.size() == 1 || tokens[1] != "finance")) {
+            vector<string> tokens2 = cut_command2(cmd);
+            show_book(tokens2);
+        }
+        else if(tokens[0] == "buy") buy_book(tokens);
+        else if(tokens[0] == "select") select(tokens);
+        else if(tokens[0] == "modify") {
+            vector<string> tokens2 = cut_command2(cmd);
+            modify(tokens2);
+        }
+        else if(tokens[0] == "import") import(tokens);
+        else if(tokens[0] == "show") show_finance(tokens);
+        else if(tokens[0] == "log") ;
+        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "finance");
+        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "employee");
+        else Invalid();
+        return 1;
+    }
+};
+#endif //COMMAND_HPP
