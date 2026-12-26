@@ -1,6 +1,8 @@
 #ifndef LOG_HPP
 #define LOG_HPP
 #include <iomanip>
+#include "BlockList.hpp"
+#include "MemoryRiver.hpp"
 #include "Book.hpp"
 #include "Account.hpp"
 class Finance {
@@ -26,9 +28,56 @@ public:
         return out;
     }
 };
-class FinanceManager {
+class Log {
+private:
+    String<35> UserID;
+    String<315> Operation;
+public:
+    Log() { UserID = String<35>(), Operation = String<315>(); }
+    Log(String<35> userid, String<315> operation) {
+        UserID = userid, Operation = operation;
+    }
+    friend ostream &operator << (ostream &out, const Log &x) {
+        out << x.UserID << ": " << x.Operation << " ";
+        return out;
+    }
+
+};
+class FinanceLog {
+private:
+    Log logs;
+    Finance finance;
+public:
+    FinanceLog() = default;
+    FinanceLog(String<35> UserID, String<315> Operation, Finance finance_) : logs(UserID, Operation), finance(finance_) {}
+    friend ostream &operator << (ostream &out, const FinanceLog &x) {
+        out << x.logs << x.finance;
+        return out;
+    }
+};
+class EmployeeLog {
+public:
+    int tim;
+    Log logs;
+    EmployeeLog() = default;
+    EmployeeLog(int Tim, String<35> UserID, String<315> Operation) : tim(Tim), logs(UserID, Operation) {}
+    EmployeeLog(int Tim, Log logs_) : tim(Tim), logs(logs_) {}
+    bool operator < (const EmployeeLog &x) const {
+        return tim < x.tim;
+    }
+    friend ostream &operator << (ostream &out, const EmployeeLog &x) {
+        out << x.tim << x.logs;
+        return out;
+    }
+    
+};
+class LogManager {    
 private:
     MemoryRiver<Finance, 1> FinanceRiver;
+    MemoryRiver<FinanceLog, 1> FlogRiver;
+    MemoryRiver<String<35>, 1> EmployeeIDRiver;
+    MemoryRiver<Log, 1> LogRiver;
+    BlockList<String<35>, EmployeeLog> EmployeeList;
 public:
     void init() {
         if(!FinanceRiver.file_exists("FinanceRiver.dat")) {
@@ -40,8 +89,13 @@ public:
             FinanceRiver.close();        
         }
         else FinanceRiver.initialise("FinanceRiver.dat");
+        FlogRiver.initialise("FinanceLogRiver.dat");
+        EmployeeIDRiver.initialise("EmployeeIDRiver.dat");
+        LogRiver.initialise("LogRiver.dat");
+        EmployeeList.init("EmployeeRiver.dat");
+
     }
-    void add_income(double income) {
+    void add_income(String<35> UserID, String<315> Operation, double income) {
         FinanceRiver.open();
         Finance tmp;
         int tim;
@@ -52,8 +106,15 @@ public:
         tmp = tmp + Finance(income, 0);
         FinanceRiver.write_T(tmp, tim);
         FinanceRiver.close();
+        FlogRiver.open();
+        FlogRiver.get_info(tim, 1);
+        FlogRiver.write_info(tim + 1, 1);
+        ++tim;
+        FinanceLog tmp2(UserID, Operation, Finance(income, 0));
+        FlogRiver.write_T(tmp2, tim);
+        FlogRiver.close();
     }
-    void add_expense(double expense) {
+    void add_expense(String<35> UserID, String<315> Operation, double expense) {
         FinanceRiver.open();
         Finance tmp;
         int tim;
@@ -64,6 +125,13 @@ public:
         tmp = tmp + Finance(0, expense);
         FinanceRiver.write_T(tmp, tim);
         FinanceRiver.close();
+        FlogRiver.open();
+        FlogRiver.get_info(tim, 1);
+        FlogRiver.write_info(tim + 1, 1);
+        ++tim;
+        FinanceLog tmp2(UserID, Operation, Finance(0, expense));
+        FlogRiver.write_T(tmp2, tim);
+        FlogRiver.close();
     }
     void queryall() {
         FinanceRiver.open();
@@ -91,13 +159,62 @@ public:
         std::cout << tmp1 - tmp2;
         return 1;
     }
-};
-struct Log {
-    int UserID;
-    String<510> Operation;
-
-};
-class LogManager {
-
+    void report_finance() {
+        FinanceLog tmp;
+        int tim;
+        FlogRiver.open();
+        FlogRiver.get_info(tim, 1);
+        for(int i = 1; i <= tim; i++) {
+            FlogRiver.read_T(tmp, i);
+            std::cout << tmp;
+        }
+        FlogRiver.close();
+    }
+    void addLog(String<35> UserID, String<315> Command, bool flg) {
+        LogRiver.open();
+        int tim;
+        LogRiver.get_info(tim, 1);
+        ++tim;
+        LogRiver.write_info(tim, 1);
+        Log tmp(UserID, Command);
+        LogRiver.write_T(tmp, tim);
+        LogRiver.close();
+        if(flg) {
+            EmployeeList.ins(UserID, EmployeeLog(tim, tmp));
+        }
+    }
+    void qryLog() {
+        LogRiver.open();
+        int tim;
+        LogRiver.get_info(tim, 1);
+        for(int i = 1; i <= tim; i++) {
+            Log tmp;
+            LogRiver.read_T(tmp, i);
+            std::cout << tmp << "\n";
+        }
+        LogRiver.close();
+    }
+    void addEmployee(String<35> UserID) {
+        EmployeeIDRiver.open();
+        int cnt;
+        EmployeeIDRiver.get_info(cnt, 1);
+        ++cnt;
+        EmployeeIDRiver.write_info(cnt, 1);
+        EmployeeIDRiver.write_T(UserID, cnt);
+        EmployeeIDRiver.close();    
+    }
+    void qryEmployee() {
+        EmployeeIDRiver.open();
+        int cnt;
+        EmployeeIDRiver.get_info(cnt, 1);
+        for(int i = 1; i <= cnt; i++) {
+            String<35> UserID;
+            EmployeeIDRiver.read_T(UserID, i);
+            vector<EmployeeLog> vc = EmployeeList.find(UserID);
+            for(auto x : vc) std::cout << x << "\n";
+            std::cout << "\n";
+        }
+        EmployeeIDRiver.close();
+    }
 };
 #endif
