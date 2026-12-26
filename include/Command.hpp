@@ -14,7 +14,7 @@ class Command {
 private:
     AccountManager am;
     BookManager bm;
-    FinanceManager fm;
+    LogManager lm;
     bool isalpha(char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
     }
@@ -155,56 +155,70 @@ public:
     void init() {
         am.init();
         bm.init();
-        fm.init();
+        lm.init();
+    }
+    String<315> get_command(const vector<string> &tokens) {
+        string s = "";
+        for(auto &x : tokens) s += x + " ";
+        return String<315>(s);
     }
     void Invalid() { std::cout << "Invalid\n"; }
     void su(vector<string> tokens) {
-        if(tokens.size() > 3 || tokens.size() < 2) Invalid();
+        if(tokens.size() > 3 || tokens.size() < 2) return Invalid();
         else {
             if(tokens.size() == 2) {
-                if(!check1(tokens[1]) || !am.su(String<35>(tokens[1]), String<35>())) Invalid();
+                if(!check1(tokens[1]) || !am.su(String<35>(tokens[1]), String<35>())) return Invalid();
                 else bm.select_id = am.get_select();
             }
             else {
-                if(!check1(tokens[1]) || !check1(tokens[2]) || !am.su(String<35>(tokens[1]), String<35>(tokens[2]))) Invalid();
+                if(!check1(tokens[1]) || !check1(tokens[2]) || !am.su(String<35>(tokens[1]), String<35>(tokens[2]))) return Invalid();
                 else bm.select_id = am.get_select();
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void logout(vector<string> tokens) {
-        if(tokens.size() != 1 || am.now.privilege < 1 || !am.logout()) Invalid();
+        if(tokens.size() != 1 || am.now.privilege < 1) return Invalid();
+        String<35> UserID(am.now.UserID);
+        bool flg = am.now.privilege == 3;
+        if(!am.logout()) return Invalid();
         else bm.select_id = am.get_select();
+        lm.addLog(UserID, get_command(tokens), flg);
     }
     void register_account(vector<string> tokens) {
-        if(tokens.size() != 4 || !check1(tokens[1]) || !check1(tokens[2]) || !check2(tokens[3])) Invalid();
-        else if(!am.register_account(String<35>(tokens[1]), String<35>(tokens[2]), String<35>(tokens[3]))) Invalid();
+        if(tokens.size() != 4 || !check1(tokens[1]) || !check1(tokens[2]) || !check2(tokens[3])) return Invalid();
+        else if(!am.register_account(String<35>(tokens[1]), String<35>(tokens[2]), String<35>(tokens[3]))) return Invalid();
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void change_password(vector<string> tokens) {
-        if(am.now.privilege < 1 || tokens.size() != 4 && tokens.size() != 3) Invalid();
+        if(am.now.privilege < 1 || tokens.size() != 4 && tokens.size() != 3) return Invalid();
         else {
-            if(tokens.size() == 3 && (!check1(tokens[1]) || !check1(tokens[2]) || am.now.privilege != 7)) Invalid();
-            else if(tokens.size() == 4 && (!check1(tokens[1]) || !check1(tokens[2]) || !check1(tokens[3]))) Invalid();
+            if(tokens.size() == 3 && (!check1(tokens[1]) || !check1(tokens[2]) || am.now.privilege != 7)) return Invalid();
+            else if(tokens.size() == 4 && (!check1(tokens[1]) || !check1(tokens[2]) || !check1(tokens[3]))) return Invalid();
             else {
                 String<35> UserID = String<35>(tokens[1]);
                 String<35> CurrentPassword = String<35>(tokens.size() == 4 ? tokens[2] : "");
                 String<35> NewPassword = String<35>(tokens.size() == 4 ? tokens[3] : tokens[2]);
-                if(!am.change_password(UserID, CurrentPassword, NewPassword)) Invalid();
+                if(!am.change_password(UserID, CurrentPassword, NewPassword)) return Invalid();
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void add_account(vector<string> tokens) {
-        if(am.now.privilege < 3 || tokens.size() != 5 || !check1(tokens[1]) || !check1(tokens[2]) || !check3(tokens[3]) || !check2(tokens[4])) Invalid();
-        else if(!am.add_account(String<35>(tokens[1]), String<35>(tokens[2]), tokens[3][0] - '0', String<35>(tokens[4]))) Invalid();
+        if(am.now.privilege < 3 || tokens.size() != 5 || !check1(tokens[1]) || !check1(tokens[2]) || !check3(tokens[3]) || !check2(tokens[4])) return Invalid();
+        else if(!am.add_account(String<35>(tokens[1]), String<35>(tokens[2]), tokens[3][0] - '0', String<35>(tokens[4]))) return Invalid();
+        if(tokens[3][0] - '0' == 3) lm.addEmployee(String<35>(tokens[1]));
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void del_account(vector<string> tokens) {
-        if(am.now.privilege < 7 || tokens.size() != 2 || !check1(tokens[1])) Invalid();
-        else if(!am.del_account(String<35>(tokens[1]))) Invalid();
+        if(am.now.privilege < 7 || tokens.size() != 2 || !check1(tokens[1])) return Invalid();
+        else if(!am.del_account(String<35>(tokens[1]))) return Invalid();
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void show_book(vector<string> tokens) {
-        if(am.now.privilege < 1 || tokens.size() > 2) Invalid();
+        if(am.now.privilege < 1 || tokens.size() > 2) return Invalid();
         else if(tokens.size() == 1) {
             bm.query_all();
-            return;
         }
         else {
             string s = "";
@@ -220,54 +234,56 @@ public:
             if(!cs) return Invalid();
             else if(cs != 1) {
                 if(s.size() < 2 || s[0] != '"' || s[s.size() - 1] != '"') {
-                    Invalid();
-                    return;
+                    return Invalid();
                 }
                 s.pop_back();
                 s.erase(s.begin());
             }
             if(s.empty()) return Invalid();
             if(cs == 1) {
-                if(!check4(s)) Invalid();
+                if(!check4(s)) return Invalid();
                 else bm.queryISBN(s);
             }
             else if(cs == 2) {
-                if(!check5(s)) Invalid();
+                if(!check5(s)) return Invalid();
                 else bm.queryBookName(s);
             }
             else if(cs == 3) {
-                if(!check5(s)) Invalid();
+                if(!check5(s)) return Invalid();
                 else bm.queryAuthor(s);
             }
             else {
-                if(!check9(s)) Invalid();
+                if(!check9(s)) return Invalid();
                 else bm.queryKeyword(s);
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void buy_book(vector<string> tokens) {
-        if(am.now.privilege < 1 || tokens.size() != 3) Invalid();
+        if(am.now.privilege < 1 || tokens.size() != 3) return Invalid();
         else {
-            if(!check4(tokens[1]) || !check7(tokens[2])) Invalid();
+            if(!check4(tokens[1]) || !check7(tokens[2])) return Invalid();
             else {
                 double income = bm.buy(String<25>(tokens[1]), calc(tokens[2]));
-                if(income < 0) Invalid();
-                else fm.add_income(income);
+                if(income < 0) return Invalid();
+                else lm.add_income(am.now.UserID, get_command(tokens), income);
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void select(vector<string> tokens) {
-        if(am.now.privilege < 3 || tokens.size() != 2) Invalid();
+        if(am.now.privilege < 3 || tokens.size() != 2) return Invalid();
         else {
-            if(!check4(tokens[1])) Invalid();
+            if(!check4(tokens[1])) return Invalid();
             else {
                 bm.select_book(tokens[1]);
                 am.select(bm.select_id);
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void modify(vector<string> tokens) {
-        if(am.now.privilege < 3 || tokens.size() > 6 || tokens.size() < 2) Invalid();
+        if(am.now.privilege < 3 || tokens.size() > 6 || tokens.size() < 2) return Invalid();
         else {
             bool vis[6];
             memset(vis, 0, sizeof(vis));
@@ -313,30 +329,48 @@ public:
                 }
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void import(vector<string> tokens) {
-        if(am.now.privilege < 3 || tokens.size() != 3) { Invalid(); return; } 
-        else if(!check7(tokens[1]) || !check6(tokens[2])) Invalid();
+        if(am.now.privilege < 3 || tokens.size() != 3) { return Invalid(); } 
+        else if(!check7(tokens[1]) || !check6(tokens[2])) return Invalid();
         else {
             int q = calc(tokens[1]);
             double cost = calc_db(tokens[2]);
-            if(q <= 0 || cost <= 0) Invalid();
-            else if(!bm.import(q)) Invalid();
-            else fm.add_expense(cost);
+            if(q <= 0 || cost <= 0) return Invalid();
+            else if(!bm.import(q)) return Invalid();
+            else lm.add_expense(am.now.UserID, get_command(tokens), cost);
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
     void show_finance(vector<string> tokens) {
-        if(am.now.privilege < 7 || tokens.size() < 2 || tokens.size() > 3) Invalid();
-        else if(tokens[1] != "finance") Invalid();
+        if(am.now.privilege < 7 || tokens.size() < 2 || tokens.size() > 3) return Invalid();
+        else if(tokens[1] != "finance") return Invalid();
         else {
-            if(tokens.size() == 2) fm.queryall();
+            if(tokens.size() == 2) lm.queryall();
             else {
-                if(!check7(tokens[2])) Invalid();
-                else if(!fm.query(calc(tokens[2]))) Invalid();
+                if(!check7(tokens[2])) return Invalid();
+                else if(!lm.query(calc(tokens[2]))) return Invalid();
             }
         }
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
     }
-    
+    void report_finance(vector<string> tokens) {
+        if(tokens.size() == 2 && am.now.privilege >= 7) lm.report_finance();
+        else return Invalid();
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
+    }
+    void report_employee(vector<string> tokens) {
+        if(tokens.size() == 2 && am.now.privilege >= 7) lm.qryEmployee();
+        else return Invalid();
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
+
+    }
+    void log(vector<string> tokens) {
+        if(tokens.size() == 1 && am.now.privilege >= 7) lm.qryLog();
+        else return Invalid();
+        lm.addLog(am.now.UserID, get_command(tokens), am.now.privilege == 3);
+    }
     vector<string> cut_command(const std::string &cmd) {
         string tk = "";
         vector<string> tokens;
@@ -396,9 +430,9 @@ public:
         }
         else if(tokens[0] == "import") import(tokens);
         else if(tokens[0] == "show") show_finance(tokens);
-        else if(tokens[0] == "log") ;
-        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "finance");
-        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "employee");
+        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "finance")  report_finance(tokens);
+        else if(tokens[0] == "report" && tokens.size() > 1 && tokens[1] == "employee") report_employee(tokens);
+        else if(tokens[0] == "log") log(tokens);
         else Invalid();
         return 1;
     }
