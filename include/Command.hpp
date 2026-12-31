@@ -159,7 +159,10 @@ public:
     }
     String<315> get_command(const vector<string> &tokens) {
         string s = "";
-        for(auto &x : tokens) s += x + " ";
+        for(int i = 0; i < (int)tokens.size(); i++) {
+            if(i) s += " ";
+            s += tokens[i];
+        }
         return String<315>(s);
     }
     void Invalid() { std::cout << "Invalid\n"; }

@@ -38,7 +38,7 @@ public:
         UserID = userid, Operation = operation;
     }
     friend ostream &operator << (ostream &out, const Log &x) {
-        out << x.UserID << ": " << x.Operation << " ";
+        out << x.UserID << ": " << x.Operation;
         return out;
     }
 
@@ -51,7 +51,7 @@ public:
     FinanceLog() = default;
     FinanceLog(String<35> UserID, String<315> Operation, Finance finance_) : logs(UserID, Operation), finance(finance_) {}
     friend ostream &operator << (ostream &out, const FinanceLog &x) {
-        out << x.logs << x.finance;
+        out << x.logs << " " << x.finance;
         return out;
     }
 };
@@ -59,14 +59,14 @@ class EmployeeLog {
 public:
     int tim;
     Log logs;
-    EmployeeLog() = default;
+    EmployeeLog() { tim = 0; }
     EmployeeLog(int Tim, String<35> UserID, String<315> Operation) : tim(Tim), logs(UserID, Operation) {}
     EmployeeLog(int Tim, Log logs_) : tim(Tim), logs(logs_) {}
     bool operator < (const EmployeeLog &x) const {
         return tim < x.tim;
     }
     friend ostream &operator << (ostream &out, const EmployeeLog &x) {
-        out << x.tim << x.logs;
+        out << x.tim << " " << x.logs;
         return out;
     }
     
