@@ -187,12 +187,21 @@ public:
         LogRiver.open();
         int tim;
         LogRiver.get_info(tim, 1);
+        if(tim > 0) std::cout << "\n--- Operations Transaction ---\n";
         for(int i = 1; i <= tim; i++) {
             Log tmp;
             LogRiver.read_T(tmp, i);
             std::cout << tmp << "\n";
         }
         LogRiver.close();
+        FlogRiver.open();
+        int ftim;
+        FlogRiver.get_info(ftim, 1);
+        FlogRiver.close();
+        if(ftim > 0) {
+            std::cout << "\n--- Financial Transactions ---\n";
+            report_finance();
+        }
     }
     void addEmployee(String<35> UserID) {
         EmployeeIDRiver.open();
